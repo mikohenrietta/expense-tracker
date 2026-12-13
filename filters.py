@@ -1,6 +1,14 @@
 import pandas as pd
 import streamlit as st
 
+# What the user sees in "Sort by" -> the column it sorts
+SORT_COLUMNS = {
+    "Date": "Date",
+    "Amount": "Amount",
+    "Expense": "Expenses",
+    "Category": "Category",
+}
+
 
 def apply_filters(df: pd.DataFrame) -> pd.DataFrame:
     """Draw the sidebar filters and return only the rows that match them."""
@@ -20,6 +28,10 @@ def apply_filters(df: pd.DataFrame) -> pd.DataFrame:
 
         search = st.text_input("Search expense", placeholder="e.g. rent")
 
+        st.header("Sort")
+        sort_label = st.selectbox("Sort by", list(SORT_COLUMNS))
+        order = st.segmented_control("Order", ["Descending", "Ascending"], default="Descending")
+
     filtered = df[df["Category"].isin(categories)]
 
     # While the user is still picking the end date, date_input returns only one date
@@ -32,4 +44,16 @@ def apply_filters(df: pd.DataFrame) -> pd.DataFrame:
             filtered["Expenses"].str.contains(search, case=False, regex=False, na=False)
         ]
 
-    return filtered
+    return sort_expenses(filtered, SORT_COLUMNS[sort_label], ascending=order == "Ascending")
+
+
+def sort_expenses(df: pd.DataFrame, column: str, ascending: bool = False) -> pd.DataFrame:
+    """Sort the rows by one column.
+
+    The sort is stable: rows with the same value keep their previous order (newest first).
+    Text is compared without caring about upper or lower case.
+    """
+    def key(values):
+        return values.str.lower() if pd.api.types.is_string_dtype(values) else values
+
+    return df.sort_values(column, ascending=ascending, kind="stable", key=key)
